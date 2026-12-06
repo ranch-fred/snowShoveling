@@ -25,7 +25,7 @@
 
   <header class="topbar">
     <div class="brand"><span class="flake" aria-hidden="true">❄</span><h1>Snow Route</h1></div>
-    <p id="summary" class="summary" aria-live="polite"></p>
+    <p class="summary"><span id="summary" aria-live="polite"></span> <i id="sync-dot" class="sync-dot" data-state="off"></i></p>
     <div class="progress" aria-hidden="true"><i id="progress-visited"></i><i id="progress-signed"></i></div>
   </header>
 
@@ -124,6 +124,12 @@
         <p class="hint" id="storm-hint"></p>
       </div>
       <div class="card result" id="forecast-result"></div>
+      <div class="card">
+        <h2>Google Sheet sync</h2>
+        <label>Sync link<input id="sync-url" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"></label>
+        <p class="hint" id="sync-status" aria-live="polite"></p>
+        <button type="button" class="btn" id="sync-now" style="margin-top:10px">Sync now</button>
+      </div>
       <div class="card">
         <h2>Backup</h2>
         <p class="hint">Your data is saved on this device. Export a copy now and then.</p>

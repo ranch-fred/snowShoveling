@@ -97,3 +97,50 @@ test('mergeSeed adds the snowblower expenses once and upgrades old statuses', as
   assert.equal(saved.houses[0].status, 'noanswer');
   assert.equal(SEED_EXPENSES.reduce((s, e) => s + e.amount, 0), 160);
 });
+
+test('sheet round trip keeps every field', async () => {
+  const { toSheet, fromSheet } = await import('../logic.js');
+  const state = {
+    houses: [emptyHouse({ id: 'b1', number: '77', street: 'Marion Dr', status: 'customer', lastVisited: '2026-12-06T15:00:00.000Z', name: 'Pat', phone: '0123', price: '45', notes: 'Back door, dog', x: 492.6, y: 316.6, verified: true, updated: 5 })],
+    expenses: [{ id: 'e1', kind: 'storm', date: '2026-12-01', category: 'Fuel', amount: 18.5, note: 'gas', updated: 3 }],
+    pricing: { min: '35', max: '60', stormExpense: '', updated: 9 },
+    deleted: ['b9', 'e7'],
+  };
+  const tabs = toSheet(state);
+  assert.equal(tabs.houses[1][3], 'Signed'); // readable in the sheet
+  assert.equal(tabs.expenses[1][1], 'Per storm');
+  const back = fromSheet(JSON.parse(JSON.stringify(tabs)));
+  assert.deepEqual(back.houses, state.houses);
+  assert.deepEqual(back.expenses, state.expenses);
+  assert.deepEqual(back.pricing, state.pricing);
+  assert.deepEqual(back.deleted, state.deleted);
+  assert.deepEqual(fromSheet({}), { houses: [], expenses: [], pricing: { min: '', max: '', stormExpense: '', updated: 0 }, deleted: [] });
+});
+
+test('fromSheet accepts a status typed into the sheet by hand', async () => {
+  const { fromSheet } = await import('../logic.js');
+  const head = ['ID', 'Number', 'Street', 'Status'];
+  const r = fromSheet({ houses: [head, ['b1', '5', 'Rush Ct', 'no answer'], ['b2', '7', 'Rush Ct', 'not interested']] });
+  assert.deepEqual(r.houses.map((h) => h.status), ['noanswer', 'notinterested']);
+});
+
+test('mergeRemote keeps the newest copy of each record and honours removals', async () => {
+  const { mergeRemote } = await import('../logic.js');
+  const local = {
+    houses: [emptyHouse({ id: 'a', status: 'customer', updated: 20 }), emptyHouse({ id: 'b', status: 'none', updated: 5 }), emptyHouse({ id: 'c', updated: 1 })],
+    expenses: [{ id: 'e1', amount: 10, updated: 1 }],
+    pricing: { min: '30', updated: 50 },
+    deleted: ['x'],
+  };
+  const remote = {
+    houses: [emptyHouse({ id: 'a', status: 'noanswer', updated: 10 }), emptyHouse({ id: 'b', status: 'notinterested', updated: 8 }), emptyHouse({ id: 'd', updated: 2 })],
+    expenses: [{ id: 'e2', amount: 5, updated: 2 }],
+    pricing: { min: '25', updated: 40 },
+    deleted: ['c'],
+  };
+  const m = mergeRemote(local, remote);
+  assert.deepEqual(m.houses.map((h) => [h.id, h.status]), [['a', 'customer'], ['b', 'notinterested'], ['d', 'none']]);
+  assert.deepEqual(m.expenses.map((e) => e.id), ['e1', 'e2']);
+  assert.equal(m.pricing.min, '30');
+  assert.deepEqual(m.deleted, ['x', 'c']);
+});

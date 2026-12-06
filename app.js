@@ -2,6 +2,7 @@ import { MAP, HOME, SEED_HOUSES, SEED_EXPENSES } from './seed.js';
 import {
   STATUSES, STATUS_LABEL, STREETS, CATEGORIES, addressText, compareHouses, emptyHouse,
   findDuplicate, mergeSeed, applyStatus, forecast, stormTotals, money, neighborCandidates,
+  touch, toSheet, fromSheet, mergeRemote,
 } from './logic.js';
 
 const KEY = 'snow-route.v1';
@@ -25,7 +26,7 @@ function load() {
 }
 
 const state = load();
-save();
+try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* reported on the next save */ }
 navigator.storage?.persist?.();
 
 function save() {
@@ -34,6 +35,7 @@ function save() {
   } catch {
     toast('Could not save — storage is full or blocked. Export a backup.');
   }
+  scheduleSync();
 }
 
 const byId = (id) => state.houses.find((h) => h.id === id);
@@ -275,7 +277,7 @@ function onTap(p, marker, e) {
       stopPlacing();
       return;
     }
-    const h = emptyHouse({ id: `u${Date.now()}`, number: placing.number, street, x, y, verified: true });
+    const h = touch(emptyHouse({ id: `u${Date.now()}`, number: placing.number, street, x, y, verified: true }));
     state.houses.push(h);
     const status = placing.status;
     stopPlacing();
@@ -433,6 +435,7 @@ function commitAddress() {
   current.number = number;
   current.street = street;
   if (number && street) current.verified = true; // you checked it at the door
+  touch(current);
   save();
   fillSheet();
   updateMarker(current, true);
@@ -447,6 +450,7 @@ for (const [sel, field] of [['#f-name', 'name'], ['#f-phone', 'phone'], ['#f-pri
   $(sel).addEventListener('input', (e) => {
     if (!current) return;
     current[field] = e.target.value;
+    touch(current);
     save();
     if (field === 'price') renderForecast();
     if (field === 'name' || field === 'notes') renderList();
@@ -457,7 +461,7 @@ $('#delete-house').addEventListener('click', () => {
   if (!current || !confirm(`Remove ${addressText(current)} from the map and list?`)) return;
   const id = current.id;
   state.houses = state.houses.filter((h) => h.id !== id);
-  if (!id.startsWith('u')) state.deleted.push(id);
+  state.deleted.push(id);
   save();
   sheet.close();
   renderMarkers();
@@ -535,7 +539,7 @@ expenseForm.addEventListener('submit', (e) => {
   const f = expenseForm;
   const amount = Number(f.amount.value);
   if (!(amount > 0)) return;
-  state.expenses.push({ id: `e${Date.now()}`, kind: f.kind.value, amount, date: f.date.value, category: f.category.value, note: f.note.value.trim() });
+  state.expenses.push(touch({ id: `e${Date.now()}`, kind: f.kind.value, amount, date: f.date.value, category: f.category.value, note: f.note.value.trim() }));
   save();
   f.amount.value = '';
   f.note.value = '';
@@ -573,7 +577,7 @@ $('#expense-groups').addEventListener('click', (e) => {
   const exp = state.expenses.find((x) => x.id === id);
   if (!exp || !confirm(`Delete ${exp.category} ${money(exp.amount)}?`)) return;
   state.expenses = state.expenses.filter((x) => x.id !== id);
-  if (id.startsWith('sheet-')) state.deleted.push(id);
+  state.deleted.push(id);
   save();
   renderExpenses();
   renderForecast();
@@ -585,6 +589,7 @@ for (const [sel, field] of [['#price-min', 'min'], ['#price-max', 'max'], ['#sto
   $(sel).value = state.pricing[field];
   $(sel).addEventListener('input', (e) => {
     state.pricing[field] = e.target.value;
+    touch(state.pricing);
     save();
     renderForecast(false);
   });
@@ -594,6 +599,7 @@ $('#customer-prices').addEventListener('input', (e) => {
   const h = byId(e.target.dataset.id);
   if (!h) return;
   h.price = e.target.value;
+  touch(h);
   save();
   renderForecast(false);
 });
@@ -699,7 +705,8 @@ $('#import').addEventListener('change', async (e) => {
     const data = JSON.parse(await file.text());
     if (!Array.isArray(data.houses) || !Array.isArray(data.expenses)) throw new Error('shape');
     if (!confirm('Replace everything on this device with the backup?')) return;
-    Object.assign(state, { houses: data.houses.map((h) => emptyHouse(h)), deleted: data.deleted ?? [], expenses: data.expenses, pricing: { min: '', max: '', stormExpense: '', ...data.pricing } });
+    const now = Date.now(); // a restored backup counts as the newest copy everywhere
+    Object.assign(state, { houses: data.houses.map((h) => touch(emptyHouse(h), now)), deleted: data.deleted ?? [], expenses: data.expenses.map((x) => touch({ ...x }, now)), pricing: touch({ min: '', max: '', stormExpense: '', ...data.pricing }, now) });
     mergeSeed(state, [], []);
     save();
     for (const [sel, field] of [['#price-min', 'min'], ['#price-max', 'max'], ['#storm-expense', 'stormExpense']]) $(sel).value = state.pricing[field];
@@ -791,6 +798,103 @@ updateSnow();
 reduceMotion.addEventListener('change', updateSnow);
 document.addEventListener('visibilitychange', updateSnow);
 window.addEventListener('resize', () => { sizeSnow(); updateSnow(); });
+
+/* ================= Google Sheet sync ================= */
+
+// The phone always works from its own saved copy. Every few seconds after a change (and every minute),
+// it reads the sheet, merges (newest edit of each house wins), and writes the result back.
+const SYNC_KEY = 'snow-route.sync-url';
+let syncUrl = localStorage.getItem(SYNC_KEY) ?? '';
+let syncTimer = 0, syncing = false, syncAgain = false, lastSync = 0, syncError = '';
+
+function syncLabel() {
+  const el = $('#sync-status');
+  const dot = $('#sync-dot');
+  const state_ = !syncUrl ? 'off' : syncing ? 'busy' : syncError ? 'err' : 'ok';
+  dot.dataset.state = state_;
+  dot.title = { off: 'Sheet sync is off', busy: 'Syncing…', err: syncError, ok: 'Synced with Google Sheet' }[state_];
+  el.textContent = !syncUrl ? 'Off — paste your sync link above (see README).'
+    : syncing ? 'Syncing…'
+      : syncError ? syncError
+        : lastSync ? `Synced ${new Date(lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Waiting to sync…';
+}
+
+function scheduleSync(delay = 3000) {
+  if (!syncUrl) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(sync, delay);
+}
+
+async function call(body) {
+  const res = await fetch(syncUrl, body
+    ? { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: AbortSignal.timeout(20000) }
+    : { signal: AbortSignal.timeout(20000) });
+  const data = await res.json().catch(() => null);
+  if (!data || (!data.ok && !data.conflict)) throw new Error('bad');
+  return data;
+}
+
+function applyMerged(m) {
+  const before = JSON.stringify(toSheet(state));
+  Object.assign(state, m);
+  if (JSON.stringify(toSheet(state)) === before) return false;
+  localStorage.setItem(KEY, JSON.stringify(state));
+  if (current) current = byId(current.id) ?? null;
+  for (const [sel, field] of [['#price-min', 'min'], ['#price-max', 'max'], ['#storm-expense', 'stormExpense']]) {
+    if (document.activeElement !== $(sel)) $(sel).value = state.pricing[field] ?? '';
+  }
+  renderMarkers();
+  renderAll();
+  renderExpenses();
+  return true;
+}
+
+async function sync() {
+  if (!syncUrl) return;
+  if (syncing) { syncAgain = true; return; }
+  if (!navigator.onLine) { syncError = 'Offline — saved on this phone, will sync when you have signal.'; syncLabel(); return; }
+  syncing = true;
+  syncLabel();
+  try {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const remote = await call();
+      const changed = applyMerged(mergeRemote(state, fromSheet(remote.tabs)));
+      const tabs = toSheet(state);
+      if (Object.keys(tabs).every((k) => JSON.stringify(tabs[k]) === JSON.stringify(remote.tabs?.[k]))) { lastSync = Date.now(); break; } // sheet already up to date
+      const res = await call({ baseRev: remote.rev, tabs });
+      if (res.ok) { lastSync = Date.now(); if (changed) toast('Synced with your Google Sheet'); break; }
+      // conflict: another phone wrote in between — read again and merge
+    }
+    syncError = '';
+  } catch {
+    syncError = navigator.onLine ? 'Couldn’t reach the sheet — check the sync link. Your data is safe on this phone.' : 'Offline — saved on this phone, will sync when you have signal.';
+  } finally {
+    syncing = false;
+    syncLabel();
+    if (syncAgain) { syncAgain = false; scheduleSync(500); }
+  }
+}
+
+$('#sync-url').value = syncUrl;
+$('#sync-url').addEventListener('change', (e) => {
+  const v = e.target.value.trim();
+  if (v && !/^https:\/\/script\.google(usercontent)?\.com\//.test(v)) {
+    syncError = 'That isn’t an Apps Script web app link — it starts with https://script.google.com/.';
+    $('#sync-status').textContent = syncError;
+    return;
+  }
+  syncUrl = v;
+  syncError = '';
+  if (v) localStorage.setItem(SYNC_KEY, v); else localStorage.removeItem(SYNC_KEY);
+  syncLabel();
+  sync();
+});
+$('#sync-now').addEventListener('click', () => { buzz(10); sync(); });
+window.addEventListener('online', () => scheduleSync(500));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleSync(500); });
+setInterval(() => { if (!document.hidden) sync(); }, 60000);
+syncLabel();
+scheduleSync(800);
 
 /* ================= start ================= */
 

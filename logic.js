@@ -102,6 +102,13 @@ export function neighborCandidates(houses, street, a, b, exceptId) {
 export function applyStatus(house, status, now = new Date()) {
   house.status = status;
   if (status !== 'none') house.lastVisited = now.toISOString();
+  house.updated = now.getTime();
+}
+
+/** Marks a house, expense or the pricing as edited now, so sync knows it is the newest copy. */
+export function touch(x, now = Date.now()) {
+  x.updated = now;
+  return x;
 }
 
 export function money(n) {
@@ -145,5 +152,71 @@ export function forecast(houses, pricing, expenses) {
     customers, agreed, open, agreedSum, min, max,
     storms, avgStormExpense: avg, expense, expenseSource: override != null ? 'manual' : storms.length ? 'average' : 'none',
     revMin, revMax, profitMin: revMin - expense, profitMax: revMax - expense,
+  };
+}
+
+
+/* ---------------- Google Sheet sync ---------------- */
+
+const HOUSE_COLS = [['ID', 'id'], ['Number', 'number'], ['Street', 'street'], ['Status', 'status'], ['Last visited', 'lastVisited'],
+  ['Name', 'name'], ['Phone', 'phone'], ['Agreed price', 'price'], ['Notes', 'notes'], ['x', 'x'], ['y', 'y'], ['Verified', 'verified'], ['Updated', 'updated']];
+const EXPENSE_COLS = [['ID', 'id'], ['Type', 'kind'], ['Date', 'date'], ['Category', 'category'], ['Amount', 'amount'], ['Note', 'note'], ['Updated', 'updated']];
+const KIND_LABEL = { storm: 'Per storm', general: 'General' };
+const fromLabel = (labels, v) => Object.keys(labels).find((k) => labels[k].toLowerCase() === String(v).trim().toLowerCase() || k === v);
+
+/** App data → plain-text rows for the sheet tabs (header row first). Statuses and types are written as readable labels. */
+export function toSheet(state) {
+  const cell = (v) => (v == null ? '' : String(v));
+  const houses = [...state.houses].sort(compareHouses).map((h) => HOUSE_COLS.map(([, k]) => cell(k === 'status' ? STATUS_LABEL[h.status] ?? h.status : h[k])));
+  const expenses = [...state.expenses].sort((a, b) => a.date.localeCompare(b.date)).map((e) => EXPENSE_COLS.map(([, k]) => cell(k === 'kind' ? KIND_LABEL[e.kind] : e[k])));
+  const p = state.pricing ?? {};
+  return {
+    houses: [HOUSE_COLS.map(([h]) => h), ...houses],
+    expenses: [EXPENSE_COLS.map(([h]) => h), ...expenses],
+    settings: [['Setting', 'Value'], ['Min price', cell(p.min)], ['Max price', cell(p.max)], ['Storm expense estimate', cell(p.stormExpense)],
+      ['Prices updated', cell(p.updated)], ['Removed IDs', (state.deleted ?? []).join(' ')]],
+  };
+}
+
+/** Sheet tabs (rows of text, header first) → app data. Missing tabs mean an empty sheet. */
+export function fromSheet(tabs = {}) {
+  const rows = (t, cols) => {
+    const [head, ...body] = tabs[t] ?? [];
+    if (!head) return [];
+    const idx = cols.map(([h]) => head.indexOf(h));
+    return body.filter((r) => r[idx[0]]).map((r) => Object.fromEntries(cols.map(([, k], i) => [k, idx[i] < 0 ? '' : String(r[idx[i]] ?? '')])));
+  };
+  const n = (v) => (v === '' ? 0 : Number(v) || 0);
+  const houses = rows('houses', HOUSE_COLS).map((h) => emptyHouse({
+    ...h, status: fromLabel(STATUS_LABEL, h.status) ?? 'none', lastVisited: h.lastVisited || null,
+    x: n(h.x), y: n(h.y), verified: h.verified === 'true', updated: n(h.updated),
+  }));
+  const expenses = rows('expenses', EXPENSE_COLS).map((e) => ({ ...e, kind: fromLabel(KIND_LABEL, e.kind) ?? 'general', amount: n(e.amount), updated: n(e.updated) }));
+  const set = Object.fromEntries((tabs.settings ?? []).slice(1).map((r) => [r[0], String(r[1] ?? '')]));
+  return {
+    houses, expenses,
+    pricing: { min: set['Min price'] ?? '', max: set['Max price'] ?? '', stormExpense: set['Storm expense estimate'] ?? '', updated: n(set['Prices updated'] ?? '') },
+    deleted: (set['Removed IDs'] ?? '').split(/\s+/).filter(Boolean),
+  };
+}
+
+/** Two copies of the data → one: for each house and expense the most recently edited copy wins; removals always win. */
+export function mergeRemote(local, remote) {
+  const deleted = [...new Set([...(local.deleted ?? []), ...(remote.deleted ?? [])])];
+  const gone = new Set(deleted);
+  const pick = (mine = [], theirs = []) => {
+    const m = new Map(mine.map((x) => [x.id, x]));
+    for (const y of theirs) {
+      const x = m.get(y.id);
+      if (!x || (y.updated ?? 0) > (x.updated ?? 0)) m.set(y.id, y);
+    }
+    return [...m.values()].filter((x) => !gone.has(x.id));
+  };
+  const lp = local.pricing ?? {}, rp = remote.pricing ?? {};
+  return {
+    houses: pick(local.houses, remote.houses),
+    expenses: pick(local.expenses, remote.expenses),
+    deleted,
+    pricing: (rp.updated ?? 0) > (lp.updated ?? 0) ? { ...rp } : lp,
   };
 }

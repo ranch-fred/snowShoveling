@@ -49,6 +49,12 @@ svg { width: 1em; height: 1em; fill: currentColor; }
 .flake { font-size: 1.3rem; color: var(--ice); animation: spin 12s linear infinite; display: inline-block; }
 .topbar h1 { font-size: 1.2rem; margin: 0; font-weight: 800; letter-spacing: .02em; }
 .summary { margin: 0; font-size: .88rem; font-weight: 600; color: #dbeafe; text-align: right; font-variant-numeric: tabular-nums; }
+.sync-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-left: 4px; vertical-align: 1px; background: #64748b; }
+.sync-dot[data-state="ok"] { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+.sync-dot[data-state="busy"] { background: var(--ice); animation: blink 1s ease-in-out infinite; }
+.sync-dot[data-state="err"] { background: #f59e0b; }
+.sync-dot[data-state="off"] { display: none; }
+@keyframes blink { 50% { opacity: .3; } }
 .progress { position: relative; flex-basis: 100%; height: 5px; border-radius: 9px; background: rgba(255, 255, 255, .14); overflow: hidden; }
 .progress i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 9px; transition: width .6s var(--spring); }
 #progress-visited { background: linear-gradient(90deg, #f87171, #fca5a5); }

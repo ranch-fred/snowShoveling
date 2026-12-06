@@ -46,6 +46,26 @@ Data is stored per browser. Your phone and your computer each keep their own cop
   - Storm expenses = your estimate, or the average of logged storms.
   - Profit = revenue − storm expenses. The wheel counts up to the middle of that range and says how many storms pay off your gear. The app shows each step of the calculation.
 
+## Google Sheet sync
+
+The app can keep your *Snow Shoveling Business Tracker* sheet up to date and share one list between phones.
+
+**Set it up once (about 3 minutes):**
+1. Open the Google Sheet, then **Extensions → Apps Script**.
+2. Delete what's there, paste in everything from [`google-sheet-sync.gs`](google-sheet-sync.gs), and click **Save**.
+3. Click **Deploy → New deployment**. For the type (gear icon) pick **Web app**. Set **Execute as: Me** and **Who has access: Anyone**, then **Deploy**.
+4. Google asks you to allow access to the sheet; allow it. (If it warns the app isn't verified: **Advanced → Go to … (unsafe)**. It's your own script.)
+5. Copy the **Web app URL** (it ends in `/exec`).
+6. In the app open **Forecast → Google Sheet sync**, paste the link, and tap **Sync now**. Do the same on every phone that should share the list.
+
+**How it works:**
+- Everything still saves on the phone first, so the app keeps working with no signal.
+- A few seconds after each change, and every minute, the phone syncs: it reads the sheet, merges, and writes back. The green dot next to the header counts means synced; amber means it couldn't reach the sheet yet.
+- The app writes to its own three tabs: **App Houses**, **App Expenses** and **App Settings**. Your other tabs are never touched.
+- If two phones change the same house, the most recent change wins. Removed houses and expenses stay removed.
+- You can edit **Status, Name, Phone, Agreed price or Notes** in the App Houses tab; phones pick it up on their next sync.
+- Anyone who has the Web app URL can read and change those tabs, so don't share it. It isn't stored in this repository.
+
 ## House data
 
 `seed.js` holds 156 houses detected on the map image.
