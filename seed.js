@@ -152,7 +152,7 @@ export const SEED_HOUSES = [{"id": "b0","number": "13","street": "Holohan Dr","x
 {"id": "b24","number": "","street": "","x": 460.3,"y": 47.2,"verified": false},
 {"id": "b52","number": "","street": "","x": 385.5,"y": 137.5,"verified": false},
 {"id": "b65","number": "","street": "","x": 1159.8,"y": 202.0,"verified": false},
-{"id": "b100","number": "137","street": "Marion Dr","x": 1189.4,"y": 252.7,"verified": true},
+{"id": "b100","number": "137","street": "Marion Dr","x": 1192.7,"y": 254.0,"verified": true},
 {"id": "b110","number": "","street": "","x": 1053.2,"y": 287.7,"verified": false},
 {"id": "b123","number": "","street": "","x": 833.5,"y": 322.6,"verified": false},
 {"id": "b124","number": "","street": "","x": 811.0,"y": 325.6,"verified": false},
