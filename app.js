@@ -963,7 +963,7 @@ window.addEventListener('resize', () => { sizeSnow(); updateSnow(); });
 const SYNC_KEY = 'snow-route.sync-url';
 // Built-in link to your sheet's Apps Script web app: every phone syncs from first launch, no setup.
 // A link pasted in Forecast → Google Sheet sync overrides it on that phone.
-const BUILT_IN_SYNC_URL = 'https://script.google.com/macros/s/AKfycbzlvg71hBQCKjjCxpKcB4QBa4VZiSuVv8ZfWaGODnn2TKJTp5qqpIaqXLgLp-xemALn/exec';
+const BUILT_IN_SYNC_URL = 'https://script.google.com/macros/s/AKfycbz0Ach8uVdvd0akuDmSAf70VnpWoCcKUFPtgGkER_Pd0tGdqZ9lcji6H6gtOorn8Noy/exec';
 let syncUrl = localStorage.getItem(SYNC_KEY) || BUILT_IN_SYNC_URL;
 let syncTimer = 0, syncing = false, syncAgain = false, lastSync = 0, syncError = '';
 
