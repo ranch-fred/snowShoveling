@@ -129,16 +129,15 @@ function centerOf(el) {
 const mapEl = $('#map');
 const world = $('#world');
 const markerLayer = $('#markers');
-// House x/y are in the original map's pixels; that area sits at (ox, oy) inside the wider map image.
-Object.assign(markerLayer.style, { position: 'absolute', left: `${MAP.ox}px`, top: `${MAP.oy}px` });
 const markerEls = new Map();
 const view = { s: 1, tx: 0, ty: 0 };
 const MAX_SCALE = 14;
 let placing = null; // pending {number, street} while adding a house
 let anim = 0;
 
+// Zoom out to half of "whole map fits the screen", so edge houses can sit well inside the view.
 function minScale() {
-  return Math.min(mapEl.clientWidth / MAP.width, mapEl.clientHeight / MAP.height);
+  return Math.min(mapEl.clientWidth / MAP.width, mapEl.clientHeight / MAP.height) / 2;
 }
 
 function clampView() {
@@ -188,10 +187,7 @@ function zoomAt(cx, cy, factor, smooth = false) {
   else { Object.assign(view, { s, tx, ty }); applyView(); }
 }
 
-// x, y are house coordinates (original map pixels).
 function centerOn(x, y, s = view.s, smooth = false) {
-  x += MAP.ox;
-  y += MAP.oy;
   const tx = mapEl.clientWidth / 2 - x * s, ty = mapEl.clientHeight / 2 - y * s;
   if (smooth) animateTo(s, tx, ty);
   else { Object.assign(view, { s, tx, ty }); applyView(); }
@@ -388,9 +384,9 @@ markerLayer.addEventListener('click', (e) => {
 
 function onTap(p, marker, e) {
   if (placing) {
-    const x = Math.round(((p.x - view.tx) / view.s - MAP.ox) * 10) / 10;
-    const y = Math.round(((p.y - view.ty) / view.s - MAP.oy) * 10) / 10;
-    if (x < -MAP.ox || y < -MAP.oy || x > MAP.width - MAP.ox || y > MAP.height - MAP.oy) return;
+    const x = Math.round(((p.x - view.tx) / view.s) * 10) / 10;
+    const y = Math.round(((p.y - view.ty) / view.s) * 10) / 10;
+    if (x < 0 || y < 0 || x > MAP.width || y > MAP.height) return;
     const street = nearestStreet({ x, y });
     const dup = findDuplicate(state.houses, placing.number, street);
     if (dup) {
@@ -536,7 +532,7 @@ $('#next-door').addEventListener('click', () => {
   buzz(10);
   showView('map');
   const s = Math.max(view.s, 3);
-  animateTo(s, mapEl.clientWidth / 2 - (next.x + MAP.ox) * s, mapEl.clientHeight * 0.22 - (next.y + MAP.oy) * s);
+  animateTo(s, mapEl.clientWidth / 2 - next.x * s, mapEl.clientHeight * 0.22 - next.y * s);
   openHouse(next.id);
   updateMarker(next, true);
 });

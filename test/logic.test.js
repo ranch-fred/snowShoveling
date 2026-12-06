@@ -88,6 +88,20 @@ test('neighborCandidates works out the number from the houses next door', async 
   assert.deepEqual(neighborCandidates(houses, '', '40', '44'), []);
 });
 
+test('mergeSeed fills in addresses confirmed later, but not ones the user changed', () => {
+  const saved = { houses: [
+    emptyHouse({ id: 'a', number: '', street: '' }),
+    emptyHouse({ id: 'b', number: '66', street: '' }),
+    emptyHouse({ id: 'c', number: '9', street: 'Marion Dr' }),
+    emptyHouse({ id: 'd', number: '5', street: 'Rush Ct', verified: true }),
+  ] };
+  const seed = ['a', 'b', 'c', 'd'].map((id) => ({ id, number: '66', street: 'Marion Dr', verified: true }));
+  mergeSeed(saved, seed);
+  assert.deepEqual(saved.houses.map((h) => [h.number, h.street, h.verified]),
+    [['66', 'Marion Dr', true], ['66', 'Marion Dr', true], ['9', 'Marion Dr', false], ['5', 'Rush Ct', true]]);
+  assert.ok(saved.houses[0].updated > 0);
+});
+
 test('mergeSeed adds the snowblower expenses once and upgrades old statuses', async () => {
   const { SEED_EXPENSES } = await import('../seed.js');
   const saved = { houses: [emptyHouse({ id: 'a', status: 'interested' })], deleted: ['sheet-sb2'], expenses: [] };

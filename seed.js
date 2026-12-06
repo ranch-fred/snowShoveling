@@ -1,6 +1,5 @@
-// Generated from Google Maps verification on 2026-12-05. x/y are pixel positions in the original 1195x637 map.
-// map.png was later widened with more of the surroundings; that original area sits at (ox, oy) inside it.
-export const MAP = { width: 1830, height: 1140, ox: 330, oy: 255 };
+// Generated from Google Maps verification on 2026-12-05 (rechecked 2026-12-06). x/y are pixel positions in map.png (1195x637).
+export const MAP = { width: 1195, height: 637 };
 export const HOME = {"x": 471.5, "y": 333, "address": "75 Marion Dr"};
 export const SEED_HOUSES = [{"id": "b0","number": "13","street": "Holohan Dr","x": 197.0,"y": 10.5,"verified": true},
 {"id": "b14","number": "11","street": "Holohan Dr","x": 161.9,"y": 16.7,"verified": true},
@@ -30,6 +29,7 @@ export const SEED_HOUSES = [{"id": "b0","number": "13","street": "Holohan Dr","x
 {"id": "b3","number": "27","street": "Holohan Dr","x": 390.4,"y": 8.8,"verified": true},
 {"id": "b16","number": "29","street": "Holohan Dr","x": 414.9,"y": 20.2,"verified": true},
 {"id": "b27","number": "22","street": "Holohan Dr","x": 321.9,"y": 57.1,"verified": true},
+{"id": "b31","number": "26","street": "Holohan Dr","x": 354.9,"y": 69.5,"verified": true},
 {"id": "b37","number": "28","street": "Holohan Dr","x": 382.1,"y": 82.9,"verified": true},
 {"id": "b51","number": "1","street": "Saylor Ct","x": 454.9,"y": 134.9,"verified": true},
 {"id": "b59","number": "3","street": "Saylor Ct","x": 456.0,"y": 159.6,"verified": true},
@@ -78,7 +78,7 @@ export const SEED_HOUSES = [{"id": "b0","number": "13","street": "Holohan Dr","x
 {"id": "b144","number": "4","street": "Marion Dr","x": 560.2,"y": 383.9,"verified": true},
 {"id": "b145","number": "78","street": "Marion Dr","x": 495.0,"y": 387.0,"verified": true},
 {"id": "b150","number": "64","street": "Marion Dr","x": 304.2,"y": 395.4,"verified": true},
-{"id": "b152","number": "66","street": "","x": 329.3,"y": 398.5,"verified": false},
+{"id": "b152","number": "66","street": "Marion Dr","x": 329.3,"y": 398.5,"verified": true},
 {"id": "b154","number": "76","street": "Marion Dr","x": 469.9,"y": 402.2,"verified": true},
 {"id": "b155","number": "68","street": "Marion Dr","x": 353.4,"y": 406.4,"verified": true},
 {"id": "b156","number": "70","street": "Marion Dr","x": 379.3,"y": 405.5,"verified": true},
@@ -125,7 +125,7 @@ export const SEED_HOUSES = [{"id": "b0","number": "13","street": "Holohan Dr","x
 {"id": "b169","number": "48","street": "Marion Dr","x": 195.6,"y": 455.9,"verified": true},
 {"id": "b178","number": "46","street": "Marion Dr","x": 210.8,"y": 497.3,"verified": true},
 {"id": "b185","number": "40","street": "Marion Dr","x": 288.9,"y": 515.6,"verified": true},
-{"id": "b188","number": "42","street": "","x": 266.0,"y": 526.0,"verified": false},
+{"id": "b188","number": "42","street": "Marion Dr","x": 266.0,"y": 526.0,"verified": true},
 {"id": "b170","number": "12","street": "Marion Dr","x": 548.5,"y": 464.1,"verified": true},
 {"id": "b172","number": "18","street": "Marion Dr","x": 531.5,"y": 484.8,"verified": true},
 {"id": "b176","number": "34","street": "Marion Dr","x": 368.9,"y": 494.3,"verified": true},
@@ -152,7 +152,7 @@ export const SEED_HOUSES = [{"id": "b0","number": "13","street": "Holohan Dr","x
 {"id": "b24","number": "","street": "","x": 460.3,"y": 47.2,"verified": false},
 {"id": "b52","number": "","street": "","x": 385.5,"y": 137.5,"verified": false},
 {"id": "b65","number": "","street": "","x": 1159.8,"y": 202.0,"verified": false},
-{"id": "b100","number": "","street": "","x": 1189.4,"y": 252.7,"verified": false},
+{"id": "b100","number": "137","street": "Marion Dr","x": 1189.4,"y": 252.7,"verified": true},
 {"id": "b110","number": "","street": "","x": 1053.2,"y": 287.7,"verified": false},
 {"id": "b123","number": "","street": "","x": 833.5,"y": 322.6,"verified": false},
 {"id": "b124","number": "","street": "","x": 811.0,"y": 325.6,"verified": false},

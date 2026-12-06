@@ -75,6 +75,14 @@ export function mergeSeed(saved, seedHouses, seedExpenses = []) {
   };
   add(saved.houses, seedHouses, emptyHouse);
   add(saved.expenses, seedExpenses, (e) => ({ ...e }));
+  // A seed address confirmed later fills in a saved house that is still unconfirmed, unless the user typed a different number.
+  const seedById = new Map(seedHouses.map((s) => [s.id, s]));
+  for (const h of saved.houses) {
+    const s = seedById.get(h.id);
+    if (!s?.verified || h.verified || (h.number && h.number !== s.number)) continue;
+    Object.assign(h, { number: s.number, street: s.street, verified: true });
+    touch(h);
+  }
   for (const h of saved.houses) if (h.status === 'interested') h.status = 'noanswer';
   return saved;
 }
