@@ -961,7 +961,10 @@ window.addEventListener('resize', () => { sizeSnow(); updateSnow(); });
 // The phone always works from its own saved copy. Every few seconds after a change (and every minute),
 // it reads the sheet, merges (newest edit of each house wins), and writes the result back.
 const SYNC_KEY = 'snow-route.sync-url';
-let syncUrl = localStorage.getItem(SYNC_KEY) ?? '';
+// Built-in link to your sheet's Apps Script web app: every phone syncs from first launch, no setup.
+// A link pasted in Forecast → Google Sheet sync overrides it on that phone.
+const BUILT_IN_SYNC_URL = 'https://script.google.com/macros/s/AKfycbzlvg71hBQCKjjCxpKcB4QBa4VZiSuVv8ZfWaGODnn2TKJTp5qqpIaqXLgLp-xemALn/exec';
+let syncUrl = localStorage.getItem(SYNC_KEY) || BUILT_IN_SYNC_URL;
 let syncTimer = 0, syncing = false, syncAgain = false, lastSync = 0, syncError = '';
 
 function syncLabel() {
@@ -1040,9 +1043,10 @@ $('#sync-url').addEventListener('change', (e) => {
     $('#sync-status').textContent = syncError;
     return;
   }
-  syncUrl = v;
-  syncError = '';
   if (v) localStorage.setItem(SYNC_KEY, v); else localStorage.removeItem(SYNC_KEY);
+  syncUrl = v || BUILT_IN_SYNC_URL; // clearing the box goes back to the built-in link
+  e.target.value = syncUrl;
+  syncError = '';
   syncLabel();
   sync();
 });
