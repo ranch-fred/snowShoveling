@@ -42,12 +42,8 @@
         <span>Tap the map where the house is</span>
         <button type="button" id="place-cancel" class="btn small ghost">Cancel</button>
       </div>
-      <div class="legend" aria-label="Legend">
-        <span><i class="dot s-none"></i>Not visited</span>
-        <span><i class="dot s-noanswer"></i>No answer</span>
-        <span><i class="dot s-notinterested"></i>Not interested</span>
-        <span><i class="dot s-customer"></i>Signed</span>
-      </div>
+      <div class="legend" id="legend" role="group" aria-label="Show or hide houses by status"></div>
+      <div id="ring" class="ring" hidden></div>
       <div class="map-tools">
         <button type="button" class="fab" id="zoom-in" aria-label="Zoom in">+</button>
         <button type="button" class="fab" id="zoom-out" aria-label="Zoom out">&minus;</button>
@@ -173,6 +169,7 @@
       <p class="error" id="addr-error" role="alert"></p>
       <div id="status-buttons" class="status-grid" role="group" aria-label="Status"></div>
       <p class="visited" id="f-visited"></p>
+      <button type="button" class="btn next" id="next-door"></button>
       <div class="row2">
         <label>Name<input id="f-name" autocomplete="off"></label>
         <label>Phone<input id="f-phone" type="tel" autocomplete="off"></label>

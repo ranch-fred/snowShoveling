@@ -144,3 +144,19 @@ test('mergeRemote keeps the newest copy of each record and honours removals', as
   assert.equal(m.pricing.min, '30');
   assert.deepEqual(m.deleted, ['x', 'c']);
 });
+
+test('nextHouse picks the nearest unvisited door, then no-answers not tried today', async () => {
+  const { nextHouse, visitedToday } = await import('../logic.js');
+  const now = new Date('2026-12-06T15:00:00');
+  const yesterday = '2026-12-05T15:00:00.000Z';
+  const from = emptyHouse({ id: 'f', x: 0, y: 0 });
+  const near = emptyHouse({ id: 'n', x: 5, y: 0, status: 'noanswer', lastVisited: yesterday });
+  const far = emptyHouse({ id: 'u', x: 50, y: 0 });
+  assert.equal(nextHouse([from, near, far], from, now).id, 'u');
+  far.status = 'customer';
+  far.lastVisited = now.toISOString();
+  assert.equal(nextHouse([from, near, far], from, now).id, 'n');
+  near.lastVisited = now.toISOString();
+  assert.equal(nextHouse([from, near, far], from, now), null);
+  assert.deepEqual(visitedToday([from, near, far], now).map((h) => h.id), ['n', 'u']);
+});

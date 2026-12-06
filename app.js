@@ -2,7 +2,7 @@ import { MAP, HOME, SEED_HOUSES, SEED_EXPENSES } from './seed.js';
 import {
   STATUSES, STATUS_LABEL, STREETS, CATEGORIES, addressText, compareHouses, emptyHouse,
   findDuplicate, mergeSeed, applyStatus, forecast, stormTotals, money, neighborCandidates,
-  touch, toSheet, fromSheet, mergeRemote,
+  touch, toSheet, fromSheet, mergeRemote, nextHouse, visitedToday,
 } from './logic.js';
 
 const KEY = 'snow-route.v1';
@@ -41,12 +41,21 @@ function save() {
 const byId = (id) => state.houses.find((h) => h.id === id);
 
 let toastTimer;
-function toast(msg) {
+// `action` adds a button to the toast, e.g. { label: 'Undo', fn }.
+function toast(msg, action) {
   const t = $('#toast');
-  t.textContent = msg;
+  t.replaceChildren(msg);
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = action.label;
+    b.onclick = () => { t.classList.remove('show'); action.fn(); };
+    t.append(b);
+  }
+  t.classList.toggle('actionable', !!action);
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 1900);
+  toastTimer = setTimeout(() => t.classList.remove('show'), action ? 4500 : 1900);
 }
 
 function since(iso) {
@@ -61,7 +70,9 @@ function renderSummary() {
   const total = state.houses.length;
   const visited = state.houses.filter((h) => h.status !== 'none').length;
   const signed = state.houses.filter((h) => h.status === 'customer').length;
-  $('#summary').textContent = `${signed} signed · ${visited}/${total} visited`;
+  const today = visitedToday(state.houses).length;
+  $('#summary').textContent = today ? `${signed} signed · ${visited}/${total} · ${today} today` : `${signed} signed · ${visited}/${total} visited`;
+  renderLegend();
   $('#progress-visited').style.width = `${(visited / total) * 100 || 0}%`;
   $('#progress-signed').style.width = `${(signed / total) * 100 || 0}%`;
 }
@@ -167,6 +178,23 @@ function markerHTML(h) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-house"/></svg><span class="g" aria-hidden="true">${GLYPH[h.status]}</span><span class="num" aria-hidden="true">${esc(h.number || '?')}</span>`;
 }
 
+// Legend doubles as a filter: tap a status to fade those houses out (and again to bring them back).
+const hiddenStatuses = new Set();
+function renderLegend() {
+  $('#legend').innerHTML = STATUSES.map((s) => {
+    const n = state.houses.filter((h) => h.status === s.key).length;
+    return `<button type="button" data-filter="${s.key}" aria-pressed="${!hiddenStatuses.has(s.key)}"><i class="dot s-${s.key}"></i>${s.label}<b>${n}</b></button>`;
+  }).join('');
+}
+$('#legend').addEventListener('click', (e) => {
+  const k = e.target.closest('[data-filter]')?.dataset.filter;
+  if (!k) return;
+  if (hiddenStatuses.has(k)) hiddenStatuses.delete(k); else hiddenStatuses.add(k);
+  buzz(8);
+  renderLegend();
+  state.houses.forEach((h) => updateMarker(h));
+});
+
 function updateMarker(h, pop = false) {
   let el = markerEls.get(h.id);
   if (!el) {
@@ -176,7 +204,7 @@ function updateMarker(h, pop = false) {
     markerLayer.append(el);
     markerEls.set(h.id, el);
   }
-  el.className = `marker s-${h.status}${h.verified ? '' : ' unverified'}`;
+  el.className = `marker s-${h.status}${h.verified ? '' : ' unverified'}${hiddenStatuses.has(h.status) ? ' faded' : ''}`;
   el.style.left = `${h.x}px`;
   el.style.top = `${h.y}px`;
   el.innerHTML = markerHTML(h);
@@ -210,9 +238,15 @@ mapEl.addEventListener('pointerdown', (e) => {
   pointers.set(e.pointerId, local(e));
   if (pointers.size === 1) {
     const p = local(e);
-    gesture = { type: 'pan', sx: p.x, sy: p.y, tx: view.tx, ty: view.ty, moved: false, marker: e.target.closest('.marker') };
+    const marker = e.target.closest('.marker');
+    gesture = { type: 'pan', sx: p.x, sy: p.y, tx: view.tx, ty: view.ty, moved: false, marker };
+    if (marker && !placing) {
+      const g = gesture;
+      g.timer = setTimeout(() => { if (gesture === g && !g.moved) { g.ring = true; openRing(marker.dataset.id); } }, 420);
+    }
   } else if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
+    clearTimeout(gesture?.timer);
     gesture = { type: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, s: view.s, tx: view.tx, ty: view.ty, moved: true };
   }
 });
@@ -220,10 +254,11 @@ mapEl.addEventListener('pointerdown', (e) => {
 mapEl.addEventListener('pointermove', (e) => {
   if (!pointers.has(e.pointerId) || !gesture) return;
   pointers.set(e.pointerId, local(e));
+  if (gesture.ring) { ringHover(e); return; }
   if (gesture.type === 'pan') {
     const p = local(e);
     const dx = p.x - gesture.sx, dy = p.y - gesture.sy;
-    if (Math.hypot(dx, dy) > 8) gesture.moved = true;
+    if (Math.hypot(dx, dy) > 8) { gesture.moved = true; clearTimeout(gesture.timer); }
     if (!gesture.moved) return;
     view.tx = gesture.tx + dx;
     view.ty = gesture.ty + dy;
@@ -244,7 +279,9 @@ function endPointer(e) {
   if (!pointers.has(e.pointerId)) return;
   const g = gesture;
   pointers.delete(e.pointerId);
-  if (g?.type === 'pan' && !g.moved && e.type === 'pointerup') onTap(local(e), g.marker, e);
+  clearTimeout(g?.timer);
+  if (g?.ring) { if (e.type === 'pointerup') ringRelease(e); }
+  else if (g?.type === 'pan' && !g.moved && e.type === 'pointerup') onTap(local(e), g.marker, e);
   if (pointers.size === 1) {
     const [p] = pointers.values();
     gesture = { type: 'pan', sx: p.x, sy: p.y, tx: view.tx, ty: view.ty, moved: true };
@@ -252,6 +289,66 @@ function endPointer(e) {
 }
 mapEl.addEventListener('pointerup', endPointer);
 mapEl.addEventListener('pointercancel', endPointer);
+
+mapEl.addEventListener('contextmenu', (e) => e.preventDefault()); // long-press is ours, not the browser's
+
+/* Long-press a house: a ring of the 4 statuses pops up around it. Slide onto one and let go, or tap one. */
+const ring = $('#ring');
+let ringHouse = null;
+const RING_ORDER = ['customer', 'notinterested', 'none', 'noanswer']; // top, right, bottom, left
+function openRing(id) {
+  const h = byId(id);
+  const el = markerEls.get(id);
+  if (!h || !el) return;
+  ringHouse = h;
+  const r = el.getBoundingClientRect(), m = mapEl.getBoundingClientRect();
+  const pad = 78;
+  const x = Math.min(m.width - pad, Math.max(pad, r.left + r.width / 2 - m.left));
+  const y = Math.min(m.height - pad, Math.max(pad, r.top + r.height / 2 - m.top));
+  ring.style.left = `${x}px`;
+  ring.style.top = `${y}px`;
+  ring.innerHTML = `<span class="ring-num">${esc(h.number || '?')}</span>` + RING_ORDER.map((k, i) =>
+    `<button type="button" class="s-${k}${h.status === k ? ' on' : ''}" data-ring="${k}" style="--a:${i * 90}deg" aria-label="${STATUS_LABEL[k]}"><b>${GLYPH[k] || '○'}</b><small>${STATUS_LABEL[k]}</small></button>`).join('');
+  ring.hidden = false;
+  el.classList.add('selected');
+  buzz(12);
+}
+function closeRing() {
+  if (ring.hidden) return;
+  ring.hidden = true;
+  if (ringHouse) markerEls.get(ringHouse.id)?.classList.remove('selected');
+  ringHouse = null;
+}
+// Which status the finger slid toward: by direction from the ring's center, so it works mid-animation
+// and anywhere in that quarter. Lifting near the center picks nothing.
+function ringButtonAt(e) {
+  const c = ring.getBoundingClientRect();
+  const dx = e.clientX - c.left, dy = e.clientY - c.top;
+  const d = Math.hypot(dx, dy);
+  if (d < 30 || d > 140) return null;
+  const i = (Math.round(Math.atan2(dx, -dy) / (Math.PI / 2)) + 4) % 4;
+  return ring.querySelector(`[data-ring="${RING_ORDER[i]}"]`);
+}
+function ringHover(e) {
+  const b = ringButtonAt(e);
+  for (const x of ring.querySelectorAll('[data-ring]')) x.classList.toggle('hover', x === b);
+}
+function ringPick(b) {
+  const h = ringHouse;
+  const at = centerOf(b);
+  closeRing();
+  if (h) setStatus(byId(h.id) ?? h, b.dataset.ring, at);
+}
+function ringRelease(e) {
+  const b = ringButtonAt(e);
+  if (b) ringPick(b); // slid onto a status; otherwise the ring stays open for a tap
+}
+ring.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ring]');
+  if (b) ringPick(b);
+});
+document.addEventListener('pointerdown', (e) => { if (!ring.hidden && !e.target.closest('#ring')) closeRing(); }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeRing(); });
 
 mapEl.addEventListener('wheel', (e) => {
   e.preventDefault();
@@ -321,17 +418,30 @@ window.addEventListener('resize', applyView);
 // `at` is the screen point the change came from (measured before anything re-renders).
 function setStatus(h, status, at) {
   if (h.status === status) return;
+  const prev = { status: h.status, lastVisited: h.lastVisited };
   applyStatus(h, status);
   save();
   updateMarker(h, true);
   renderAll();
+  // Gloves and cold fingers mis-tap: every status change can be undone from the toast.
+  const undo = { label: 'Undo', fn: () => {
+    const x = byId(h.id);
+    if (!x) return;
+    Object.assign(x, prev);
+    touch(x);
+    save();
+    updateMarker(x, true);
+    renderAll();
+    if (current?.id === x.id) fillSheet();
+    buzz(10);
+  } };
   if (status === 'customer') {
     buzz([20, 40, 60]);
     burst(...(at ?? centerOf(markerEls.get(h.id))), 'signed');
-    toast(`🎉 ${addressText(h)} signed!`);
+    toast(`🎉 ${addressText(h)} signed!`, undo);
   } else {
     buzz(15);
-    toast(`${addressText(h)}: ${STATUS_LABEL[status]}`);
+    toast(`${addressText(h)}: ${STATUS_LABEL[status]}`, undo);
   }
 }
 
@@ -361,6 +471,9 @@ function fillSheet() {
   $('#addr-error').textContent = '';
   for (const b of $('#status-buttons').children) b.setAttribute('aria-pressed', String(b.dataset.status === h.status));
   $('#f-visited').textContent = since(h.lastVisited);
+  const next = nextHouse(state.houses, h);
+  $('#next-door').hidden = !next;
+  if (next) $('#next-door').innerHTML = `Next door: <b>${esc(addressText(next))}</b> <span aria-hidden="true">›</span>`;
   $('#f-name').value = h.name;
   $('#f-phone').value = h.phone;
   $('#f-price').value = h.price;
@@ -381,13 +494,27 @@ function openHouse(id) {
   markerEls.forEach((el) => el.classList.toggle('selected', el.dataset.id === id));
   fillSheet();
   if (!sheet.open) sheet.showModal();
+  sheet.append($('#toast')); // keep toasts (and their Undo) clickable above the open sheet
 }
 
 sheet.addEventListener('close', () => {
+  document.body.append($('#toast'));
   markerEls.forEach((el) => el.classList.remove('selected'));
   current = null;
 });
 sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
+
+// Walk the route: jump to the closest house still worth knocking, and bring it into view above the sheet.
+$('#next-door').addEventListener('click', () => {
+  const next = current && nextHouse(state.houses, current);
+  if (!next) return;
+  buzz(10);
+  showView('map');
+  const s = Math.max(view.s, 3);
+  animateTo(s, mapEl.clientWidth / 2 - next.x * s, mapEl.clientHeight * 0.22 - next.y * s);
+  openHouse(next.id);
+  updateMarker(next, true);
+});
 
 $('#status-buttons').addEventListener('click', (e) => {
   const b = e.target.closest('button');

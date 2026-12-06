@@ -105,6 +105,25 @@ export function applyStatus(house, status, now = new Date()) {
   house.updated = now.getTime();
 }
 
+const sameDay = (iso, now) => !!iso && new Date(iso).toDateString() === now.toDateString();
+
+/** Houses knocked today (their last visit was today). */
+export function visitedToday(houses, now = new Date()) {
+  return houses.filter((h) => h.status !== 'none' && sameDay(h.lastVisited, now));
+}
+
+/**
+ * The closest door still worth knocking from house `from`: never-visited houses first,
+ * then "No answer" houses that weren't tried today. Null when the route is done.
+ */
+export function nextHouse(houses, from, now = new Date()) {
+  const dist = (h) => Math.hypot(h.x - from.x, h.y - from.y);
+  const nearest = (list) => list.reduce((best, h) => (!best || dist(h) < dist(best) ? h : best), null);
+  const others = houses.filter((h) => h.id !== from.id);
+  return nearest(others.filter((h) => h.status === 'none'))
+    ?? nearest(others.filter((h) => h.status === 'noanswer' && !sameDay(h.lastVisited, now)));
+}
+
 /** Marks a house, expense or the pricing as edited now, so sync knows it is the newest copy. */
 export function touch(x, now = Date.now()) {
   x.updated = now;
