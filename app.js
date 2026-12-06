@@ -131,7 +131,7 @@ const world = $('#world');
 const markerLayer = $('#markers');
 const markerEls = new Map();
 const view = { s: 1, tx: 0, ty: 0 };
-const MAX_SCALE = 8;
+const MAX_SCALE = 14;
 let placing = null; // pending {number, street} while adding a house
 let anim = 0;
 
@@ -143,8 +143,10 @@ function clampView() {
   view.s = Math.min(MAX_SCALE, Math.max(minScale(), view.s));
   const vw = mapEl.clientWidth, vh = mapEl.clientHeight;
   const w = MAP.width * view.s, h = MAP.height * view.s;
-  view.tx = w <= vw ? (vw - w) / 2 : Math.min(0, Math.max(vw - w, view.tx));
-  view.ty = h <= vh ? (vh - h) / 2 : Math.min(0, Math.max(vh - h, view.ty));
+  // Any spot on the map, even a house right at its edge, can be dragged to the middle of the screen,
+  // clear of the top bar, legend and buttons.
+  view.tx = Math.min(vw / 2, Math.max(vw / 2 - w, view.tx));
+  view.ty = Math.min(vh / 2, Math.max(vh / 2 - h, view.ty));
 }
 
 function applyView() {
