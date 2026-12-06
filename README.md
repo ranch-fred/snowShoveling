@@ -1,8 +1,8 @@
 # Snow Route
 
-A phone-friendly web app for door-to-door snow shoveling sales. It tracks every house on the map, plus expenses and a per-storm profit forecast.
+A phone-friendly web app (installable, with its own home-screen icon) for door-to-door snow shoveling sales. It tracks every house on the map, plus expenses and a per-storm profit forecast.
 
-- **No build step, no API keys.** It uses plain HTML, CSS and JS. The map is a static image (`map.png`), not Google Maps.
+- **No build step, no API keys.** It uses plain HTML, CSS and JS. The map is a static image (`map.png`), not Google Maps, with Google's building blocks erased so only the app's house icons show.
 - **Data is saved on the device** (localStorage) after every change. Use *Forecast → Export backup* to keep a copy.
 - **Works offline** once it has been opened over https (or on localhost).
 
@@ -35,7 +35,7 @@ Data is stored per browser. Your phone and your computer each keep their own cop
   - Zoom goes up to 8×. Double-tap empty map to zoom in.
 - **Unnumbered houses:** the sheet asks for the numbers of the houses next door and works out the number (same side of the street, steps of 2, skipping numbers already on the map).
 - **House sheet:** one tap sets the status and records the visit time. It also holds name, phone, agreed price and notes, and you can fix the number or street there (duplicate addresses are blocked).
-- **Houses:** type a house number to find it, then tap one of the 4 status buttons right in the list. Filters include *Needs verification*. *Add a house* asks for the address, then you tap its spot on the map.
+- **Houses:** type a house number to find it, then tap one of the 4 status buttons right in the list. *Add a house* needs only the number and status; tap its spot on the map and the street is taken from the nearest house.
 - **Expenses:**
   - *Per storm* costs are grouped by storm date.
   - *General* costs (equipment and so on) are kept separate and do not affect the per-storm forecast.

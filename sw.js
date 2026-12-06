@@ -1,6 +1,6 @@
 // Offline support: always try the network first (so updates show at once), fall back to the cache.
-const CACHE = 'snow-route-v3';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'logic.js', 'seed.js', 'map.png', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'snow-route-v4';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'logic.js', 'seed.js', 'map.png', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

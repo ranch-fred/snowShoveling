@@ -268,13 +268,19 @@ function onTap(p, marker, e) {
     const x = Math.round(((p.x - view.tx) / view.s) * 10) / 10;
     const y = Math.round(((p.y - view.ty) / view.s) * 10) / 10;
     if (x < 0 || y < 0 || x > MAP.width || y > MAP.height) return;
-    const h = emptyHouse({ id: `u${Date.now()}`, number: placing.number, street: placing.street, x, y, verified: true });
+    const street = nearestStreet({ x, y });
+    const dup = findDuplicate(state.houses, placing.number, street);
+    if (dup) {
+      toast(`${addressText(dup)} is already on the map.`);
+      stopPlacing();
+      return;
+    }
+    const h = emptyHouse({ id: `u${Date.now()}`, number: placing.number, street, x, y, verified: true });
     state.houses.push(h);
-    save();
+    const status = placing.status;
     stopPlacing();
-    updateMarker(h, true);
-    renderAll();
-    openHouse(h.id);
+    if (status !== 'none') setStatus(h, status, [e.clientX, e.clientY]);
+    else { save(); updateMarker(h, true); renderAll(); toast(`Added ${addressText(h)}`); }
     return;
   }
   if (marker) { openHouse(marker.dataset.id); return; }
@@ -293,6 +299,7 @@ function startPlacing(addr) {
   placing = addr;
   mapEl.classList.add('placing');
   $('#place-banner').hidden = false;
+  $('#place-banner span').textContent = `Tap where house ${addr.number} is`;
   showView('map');
 }
 function stopPlacing() {
@@ -460,44 +467,21 @@ $('#delete-house').addEventListener('click', () => {
 
 /* ================= houses list ================= */
 
-let filter = 'all';
-const FILTERS = [{ key: 'all', label: 'All' }, ...STATUSES, { key: 'unverified', label: 'Needs verification' }];
 const SHORT = { none: 'Not visited', noanswer: 'No answer', notinterested: 'Not interested', customer: 'Signed' };
+const statusButtons = (attr, current) => STATUSES.map((s) => `<button type="button" class="s-${s.key}" ${attr}="${s.key}" aria-pressed="${current === s.key}"><i class="dot s-${s.key}"></i>${SHORT[s.key]}</button>`).join('');
 
-function renderFilters() {
-  const count = (k) => (k === 'all' ? state.houses.length : k === 'unverified' ? state.houses.filter((h) => !h.verified).length : state.houses.filter((h) => h.status === k).length);
-  $('#filters').innerHTML = FILTERS.map((f) => `<button type="button" class="chip" data-f="${f.key}" aria-pressed="${f.key === filter}">${f.key in GLYPH ? `<i class="dot s-${f.key}"></i>` : ''}${f.label} <b>${count(f.key)}</b></button>`).join('');
-}
-$('#filters').addEventListener('click', (e) => {
-  const b = e.target.closest('.chip');
-  if (!b) return;
-  filter = b.dataset.f;
-  renderList();
-});
-
-function matches(h, q) {
-  if (!q) return true;
-  if (/^\d+$/.test(q)) return String(h.number).startsWith(q); // typing a house number
-  return [addressText(h), h.name, h.phone, h.notes].join(' ').toLowerCase().includes(q);
-}
-
+// Search is by house number only: "7" finds 7, 70-79, 7xx…, exact match first.
 function renderList() {
-  renderFilters();
-  const q = $('#search').value.trim().toLowerCase();
-  const exact = (h) => (q && String(h.number) === q ? 0 : 1);
+  const q = $('#search').value.replace(/\D/g, '');
   const rows = state.houses
-    .filter((h) => filter === 'all' || (filter === 'unverified' ? !h.verified : h.status === filter))
-    .filter((h) => matches(h, q))
-    .sort((a, b) => exact(a) - exact(b) || compareHouses(a, b));
+    .filter((h) => !q || String(h.number).startsWith(q))
+    .sort((a, b) => (String(a.number) === q ? 0 : 1) - (String(b.number) === q ? 0 : 1) || compareHouses(a, b));
   $('#house-list').innerHTML = rows.length
-    ? rows.map((h) => {
-      const sub = [h.lastVisited ? since(h.lastVisited).replace('Last visited ', '') : 'Never visited', h.name].filter(Boolean).join(' · ');
-      return `<li class="house-row s-${h.status}" data-row="${h.id}">
-        <button type="button" class="row-main" data-id="${h.id}">${HOUSE_SVG}<span class="main"><span class="addr">${esc(addressText(h))}${h.verified ? '' : ' <span class="flag">· verify</span>'}</span><span class="sub">${esc(sub)}</span></span><span aria-hidden="true">›</span></button>
-        <div class="quick" role="group" aria-label="Status for ${esc(addressText(h))}">${STATUSES.map((s) => `<button type="button" class="s-${s.key}" data-set="${s.key}" aria-pressed="${h.status === s.key}"><i class="dot s-${s.key}"></i>${SHORT[s.key]}</button>`).join('')}</div>
-      </li>`;
-    }).join('')
-    : '<li class="empty">No houses match.</li>';
+    ? rows.map((h) => `<li class="house-row s-${h.status}" data-row="${h.id}">
+        <button type="button" class="row-main" data-id="${h.id}">${HOUSE_SVG}<span class="main"><span class="addr">${esc(addressText(h))}${h.verified ? '' : ' <span class="flag">· verify</span>'}</span></span></button>
+        <div class="quick" role="group" aria-label="Status for ${esc(addressText(h))}">${statusButtons('data-set', h.status)}</div>
+      </li>`).join('')
+    : `<li class="empty">No house ${esc(q)} — add it below.</li>`;
 }
 $('#search').addEventListener('input', renderList);
 $('#house-list').addEventListener('click', (e) => {
@@ -507,8 +491,7 @@ $('#house-list').addEventListener('click', (e) => {
     const h = byId(id);
     if (h) {
       setStatus(h, set.dataset.set, centerOf(set));
-      const row = document.querySelector(`[data-row="${id}"]`);
-      row?.classList.add('pop');
+      document.querySelector(`[data-row="${id}"]`)?.classList.add('pop');
     }
     return;
   }
@@ -518,19 +501,23 @@ $('#house-list').addEventListener('click', (e) => {
 
 $('#streets').innerHTML = STREETS.map((s) => `<option value="${s}">`).join('');
 
+// Add a house: just its number and status; the street comes from where you tap on the map.
+let addStatus = 'none';
+const renderAddStatus = () => { $('#add-status').innerHTML = statusButtons('data-add', addStatus); };
+renderAddStatus();
+$('#add-status').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-add]');
+  if (b) { addStatus = b.dataset.add; renderAddStatus(); }
+});
 $('#add-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  const f = e.target;
-  const number = f.number.value.trim();
-  const street = f.street.value.trim().replace(/\s+/g, ' ');
-  const dup = findDuplicate(state.houses, number, street);
-  if (dup) {
-    $('#add-error').textContent = `${addressText(dup)} is already on the map.`;
-    return;
-  }
+  const number = e.target.number.value.trim();
+  if (!number) return;
   $('#add-error').textContent = '';
-  f.reset();
-  startPlacing({ number, street });
+  startPlacing({ number, status: addStatus });
+  e.target.reset();
+  addStatus = 'none';
+  renderAddStatus();
 });
 
 /* ================= expenses ================= */

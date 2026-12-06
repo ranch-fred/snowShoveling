@@ -5,8 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b1530">
   <title>Snow Route</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Snow Route">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -54,18 +58,15 @@
     <!-- HOUSES -->
     <section id="view-list" class="view" aria-label="Houses" hidden>
       <div class="list-tools">
-        <input id="search" type="search" inputmode="search" placeholder="Search a house number, street or name" aria-label="Search houses">
-        <div id="filters" class="chips" role="group" aria-label="Filter by status"></div>
+        <input id="search" type="search" inputmode="numeric" pattern="[0-9]*" placeholder="Search house number" aria-label="Search house number" autocomplete="off">
       </div>
       <ul id="house-list" class="rows"></ul>
       <form id="add-form" class="card add-card">
         <h2>Add a house</h2>
-        <div class="row2">
-          <label>Number<input name="number" inputmode="numeric" required autocomplete="off"></label>
-          <label>Street<input name="street" list="streets" required autocomplete="off"></label>
-        </div>
+        <label>House number<input name="number" inputmode="numeric" required autocomplete="off"></label>
+        <div id="add-status" class="quick" role="radiogroup" aria-label="Status"></div>
         <p class="error" id="add-error" role="alert"></p>
-        <button class="btn primary" type="submit">Add, then place on map</button>
+        <button class="btn primary" type="submit">Add, then tap it on the map</button>
       </form>
     </section>
 
