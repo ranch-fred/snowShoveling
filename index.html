@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1530">
+  <title>Snow Route</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-house" viewBox="0 0 24 24"><path d="M12 2.5 1.8 11.4h3V21.5h14.4V11.4h3z"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 21V10l8-6 8 6v11h-5v-6H9v6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-cash" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM7 6v12M17 6v12M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-9z M15 3.5A9 9 0 0 1 20.5 9H15z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand"><span class="flake" aria-hidden="true">❄</span><h1>Snow Route</h1></div>
+    <p id="summary" class="summary" aria-live="polite"></p>
+    <div class="progress" aria-hidden="true"><i id="progress-visited"></i><i id="progress-signed"></i></div>
+  </header>
+
+  <main>
+    <!-- MAP -->
+    <section id="view-map" class="view" aria-label="Map">
+      <div id="map" class="map" tabindex="-1">
+        <div id="world" class="world">
+          <img src="map.png" alt="Neighborhood map" draggable="false" width="1195" height="637">
+          <div id="markers"></div>
+        </div>
+      </div>
+      <div id="place-banner" class="banner" hidden>
+        <span>Tap the map where the house is</span>
+        <button type="button" id="place-cancel" class="btn small ghost">Cancel</button>
+      </div>
+      <div class="legend" aria-label="Legend">
+        <span><i class="dot s-none"></i>Not visited</span>
+        <span><i class="dot s-noanswer"></i>No answer</span>
+        <span><i class="dot s-notinterested"></i>Not interested</span>
+        <span><i class="dot s-customer"></i>Signed</span>
+      </div>
+      <div class="map-tools">
+        <button type="button" class="fab" id="zoom-in" aria-label="Zoom in">+</button>
+        <button type="button" class="fab" id="zoom-out" aria-label="Zoom out">&minus;</button>
+        <button type="button" class="fab" id="go-home" aria-label="Center on my house"><svg><use href="#i-house"/></svg></button>
+      </div>
+    </section>
+
+    <!-- HOUSES -->
+    <section id="view-list" class="view" aria-label="Houses" hidden>
+      <div class="list-tools">
+        <input id="search" type="search" inputmode="search" placeholder="Search a house number, street or name" aria-label="Search houses">
+        <div id="filters" class="chips" role="group" aria-label="Filter by status"></div>
+      </div>
+      <ul id="house-list" class="rows"></ul>
+      <form id="add-form" class="card add-card">
+        <h2>Add a house</h2>
+        <div class="row2">
+          <label>Number<input name="number" inputmode="numeric" required autocomplete="off"></label>
+          <label>Street<input name="street" list="streets" required autocomplete="off"></label>
+        </div>
+        <p class="error" id="add-error" role="alert"></p>
+        <button class="btn primary" type="submit">Add, then place on map</button>
+      </form>
+    </section>
+
+    <!-- EXPENSES -->
+    <section id="view-expenses" class="view" aria-label="Expenses" hidden>
+      <div id="expense-totals" class="totals"></div>
+      <form id="expense-form" class="card">
+        <h2>Add expense</h2>
+        <div class="seg" role="radiogroup" aria-label="Expense type">
+          <label><input type="radio" name="kind" value="storm" checked><span>Per storm</span></label>
+          <label><input type="radio" name="kind" value="general"><span>General</span></label>
+        </div>
+        <div class="row2">
+          <label>Amount ($)<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+          <label><span id="date-label">Storm date</span><input name="date" type="date" required></label>
+        </div>
+        <label>Category<select name="category" id="category"></select></label>
+        <label>Note<input name="note" autocomplete="off" placeholder="Optional"></label>
+        <button class="btn primary" type="submit">Add expense</button>
+      </form>
+      <div id="expense-groups"></div>
+    </section>
+
+    <!-- FORECAST -->
+    <section id="view-forecast" class="view" aria-label="Forecast" hidden>
+      <div class="card wheel-card" aria-live="polite">
+        <div class="wheel" id="wheel">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="track" cx="60" cy="60" r="50"/>
+            <circle class="arc" id="wheel-arc" cx="60" cy="60" r="50" pathLength="100"/>
+          </svg>
+          <div class="wheel-center">
+            <small id="wheel-label">Profit per storm</small>
+            <b id="wheel-value">$0</b>
+            <span id="wheel-range"></span>
+          </div>
+        </div>
+        <p class="wheel-note" id="wheel-note"></p>
+      </div>
+      <div class="card">
+        <h2>Service price</h2>
+        <div class="row2">
+          <label>Minimum ($)<input id="price-min" type="number" inputmode="decimal" min="0" step="1"></label>
+          <label>Maximum ($)<input id="price-max" type="number" inputmode="decimal" min="0" step="1"></label>
+        </div>
+        <p class="hint">Used for signed houses without an agreed price.</p>
+      </div>
+      <div class="card">
+        <h2>Signed houses &amp; agreed prices</h2>
+        <ul id="customer-prices" class="rows compact"></ul>
+      </div>
+      <div class="card">
+        <h2>Storm expenses</h2>
+        <label>Estimated expenses for one storm ($)<input id="storm-expense" type="number" inputmode="decimal" min="0" step="1"></label>
+        <p class="hint" id="storm-hint"></p>
+      </div>
+      <div class="card result" id="forecast-result"></div>
+      <div class="card">
+        <h2>Backup</h2>
+        <p class="hint">Your data is saved on this device. Export a copy now and then.</p>
+        <div class="row2">
+          <button type="button" class="btn" id="export">Export backup</button>
+          <label class="btn file">Import backup<input type="file" id="import" accept="application/json,.json"></label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="Sections">
+    <button type="button" data-view="map" aria-current="page"><svg><use href="#i-map"/></svg>Map</button>
+    <button type="button" data-view="list"><svg><use href="#i-list"/></svg>Houses</button>
+    <button type="button" data-view="expenses"><svg><use href="#i-cash"/></svg>Expenses</button>
+    <button type="button" data-view="forecast"><svg><use href="#i-chart"/></svg>Forecast</button>
+  </nav>
+
+  <!-- HOUSE SHEET -->
+  <dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
+    <form method="dialog" class="sheet-body" id="sheet-form">
+      <div class="grabber" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="sheet-title"></h2>
+        <button class="btn small ghost" value="close" aria-label="Close">Done</button>
+      </div>
+      <p id="sheet-verify" class="verify" hidden>Needs verification &mdash; check the number on the house and fix it below.</p>
+      <div id="neighbor-help" class="neighbor" hidden>
+        <h3>No number yet &mdash; what are the houses next door?</h3>
+        <div class="row3">
+          <label>One side<input id="n-a" inputmode="numeric" autocomplete="off" placeholder="#"></label>
+          <label>Other side<input id="n-b" inputmode="numeric" autocomplete="off" placeholder="#"></label>
+          <label>Street<input id="n-street" list="streets" autocomplete="off"></label>
+        </div>
+        <div id="n-result" class="n-result" aria-live="polite"></div>
+      </div>
+      <div id="addr-edit" class="row2">
+        <label>Number<input id="f-number" inputmode="numeric" autocomplete="off"></label>
+        <label>Street<input id="f-street" list="streets" autocomplete="off"></label>
+      </div>
+      <p class="error" id="addr-error" role="alert"></p>
+      <div id="status-buttons" class="status-grid" role="group" aria-label="Status"></div>
+      <p class="visited" id="f-visited"></p>
+      <div class="row2">
+        <label>Name<input id="f-name" autocomplete="off"></label>
+        <label>Phone<input id="f-phone" type="tel" autocomplete="off"></label>
+      </div>
+      <label>Agreed price ($)<input id="f-price" type="number" inputmode="decimal" min="0" step="1" placeholder="Uses min–max if blank"></label>
+      <label>Notes<textarea id="f-notes" rows="3"></textarea></label>
+      <button type="button" class="btn danger ghost" id="delete-house">Remove this house</button>
+    </form>
+  </dialog>
+
+  <datalist id="streets"></datalist>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <div id="fx" aria-hidden="true"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

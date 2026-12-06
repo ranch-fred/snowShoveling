@@ -1,0 +1,9 @@
+{
+  "name": "snow-route",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes serve -l 8080 .",
+    "test": "node --test test/logic.test.js"
+  }
+}
