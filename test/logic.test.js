@@ -20,7 +20,7 @@ test('seed data has no duplicate addresses, valid positions, and excludes other 
   for (const h of SEED_HOUSES) {
     const k = addressKey(h.number, h.street);
     if (k) { assert.ok(!seen.has(k), `duplicate ${k}`); seen.add(k); }
-    assert.ok(h.x >= 0 && h.x <= MAP.width && h.y >= 0 && h.y <= MAP.height);
+    assert.ok(h.x >= 0 && h.x <= MAP.width && h.y >= -20 && h.y <= MAP.height) // north-row houses sit just above the top edge;
     assert.ok(!/hale|rue|brewer/i.test(h.street));
     if (h.verified) assert.ok(h.number && h.street);
   }

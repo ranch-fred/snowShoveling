@@ -1,4 +1,4 @@
-// Generated from Google Maps verification on 2026-12-05 (rechecked 2026-12-06). x/y are pixel positions in map.png (1195x637).
+// Generated from Google Maps verification on 2026-12-05 (rechecked 2026-12-06). x/y are pixel positions in map.png (1195x637); a few north-row houses sit just above its top edge (negative y).
 export const MAP = { width: 1195, height: 637 };
 export const HOME = {"x": 471.5, "y": 333, "address": "75 Marion Dr"};
 export const SEED_HOUSES = [{"id": "b0","number": "13","street": "Holohan Dr","x": 197.0,"y": 10.5,"verified": true},
@@ -26,6 +26,11 @@ export const SEED_HOUSES = [{"id": "b0","number": "13","street": "Holohan Dr","x
 {"id": "b81","number": "10","street": "Rush Ct","x": 102.3,"y": 241.5,"verified": true},
 {"id": "b82","number": "11","street": "Rush Ct","x": 281.2,"y": 240.9,"verified": true},
 {"id": "b21","number": "31","street": "Holohan Dr","x": 439.1,"y": 34.2,"verified": true},
+{"id": "b2","number": "17","street": "Holohan Dr","x": 252.2,"y": -3.0,"verified": true},
+{"id": "n19","number": "","street": "","x": 273.6,"y": -8.6,"verified": false},
+{"id": "n21","number": "21","street": "Holohan Dr","x": 300.8,"y": -14.0,"verified": true},
+{"id": "n23","number": "23","street": "Holohan Dr","x": 331.5,"y": -12.3,"verified": true},
+{"id": "n25","number": "25","street": "Holohan Dr","x": 368.4,"y": -3.6,"verified": true},
 {"id": "b3","number": "27","street": "Holohan Dr","x": 390.4,"y": 8.8,"verified": true},
 {"id": "b16","number": "29","street": "Holohan Dr","x": 414.9,"y": 20.2,"verified": true},
 {"id": "b27","number": "22","street": "Holohan Dr","x": 321.9,"y": 57.1,"verified": true},
@@ -148,7 +153,7 @@ export const SEED_HOUSES = [{"id": "b0","number": "13","street": "Holohan Dr","x
 {"id": "b171","number": "15","street": "Marion Dr","x": 623.9,"y": 481.5,"verified": true},
 {"id": "b183","number": "17","street": "Marion Dr","x": 607.3,"y": 503.9,"verified": true},
 {"id": "b1","number": "","street": "","x": 221.8,"y": 6.8,"verified": false},
-{"id": "b2","number": "","street": "","x": 247.6,"y": 3.5,"verified": false},
+
 {"id": "b24","number": "","street": "","x": 460.3,"y": 47.2,"verified": false},
 {"id": "b52","number": "","street": "","x": 385.5,"y": 137.5,"verified": false},
 {"id": "b65","number": "","street": "","x": 1159.8,"y": 202.0,"verified": false},
