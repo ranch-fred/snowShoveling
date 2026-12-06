@@ -1,5 +1,6 @@
-// Generated from Google Maps verification on 2026-12-05. x/y are pixel positions in map.png (1195x637).
-export const MAP = { width: 1195, height: 637 };
+// Generated from Google Maps verification on 2026-12-05. x/y are pixel positions in the original 1195x637 map.
+// map.png was later widened with more of the surroundings; that original area sits at (ox, oy) inside it.
+export const MAP = { width: 1830, height: 1140, ox: 330, oy: 255 };
 export const HOME = {"x": 471.5, "y": 333, "address": "75 Marion Dr"};
 export const SEED_HOUSES = [{"id": "b0","number": "13","street": "Holohan Dr","x": 197.0,"y": 10.5,"verified": true},
 {"id": "b14","number": "11","street": "Holohan Dr","x": 161.9,"y": 16.7,"verified": true},
