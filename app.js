@@ -103,6 +103,22 @@ function burst(x, y, kind = 'snow') {
   }
 }
 
+// Big moments get a big banner: the 1st, 5th, 10th, 25th… signed house.
+const MILESTONES = { 1: 'First customer!', 5: '5 signed!', 10: '10 signed!', 25: '25 signed!', 50: '50 signed!', 75: '75 signed!', 100: '100 signed!' };
+function milestone(n) {
+  const text = MILESTONES[n];
+  if (!text) return;
+  const el = $('#milestone');
+  el.innerHTML = `<span>❄</span><b>${text}</b><small>${n === 1 ? 'The route is open for business' : 'Keep knocking'}</small>`;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  clearTimeout(milestone.t);
+  milestone.t = setTimeout(() => el.classList.remove('show'), 2700);
+  buzz([30, 60, 30, 60, 90]);
+  if (!reduceMotion.matches) for (let i = 0; i < 3; i++) setTimeout(() => burst(innerWidth * (0.25 + i * 0.25), innerHeight * 0.4, 'signed'), i * 180);
+}
+
 function centerOf(el) {
   const r = el.getBoundingClientRect();
   return [r.left + r.width / 2, r.top + r.height / 2];
@@ -204,11 +220,12 @@ function updateMarker(h, pop = false) {
     markerLayer.append(el);
     markerEls.set(h.id, el);
   }
-  el.className = `marker s-${h.status}${h.verified ? '' : ' unverified'}${hiddenStatuses.has(h.status) ? ' faded' : ''}`;
+  const retry = h.status === 'noanswer' && new Date(h.lastVisited).toDateString() !== new Date().toDateString();
+  el.className = `marker s-${h.status}${h.verified ? '' : ' unverified'}${hiddenStatuses.has(h.status) ? ' faded' : ''}${retry ? ' retry' : ''}`;
   el.style.left = `${h.x}px`;
   el.style.top = `${h.y}px`;
   el.innerHTML = markerHTML(h);
-  el.setAttribute('aria-label', `${addressText(h)}: ${STATUS_LABEL[h.status]}${h.verified ? '' : ', needs verification'}`);
+  el.setAttribute('aria-label', `${addressText(h)}: ${STATUS_LABEL[h.status]}${h.verified ? '' : ', needs verification'}${retry ? ', try again today' : ''}`);
   if (pop) { void el.offsetWidth; el.classList.add('pop'); }
 }
 
@@ -439,6 +456,7 @@ function setStatus(h, status, at) {
     buzz([20, 40, 60]);
     burst(...(at ?? centerOf(markerEls.get(h.id))), 'signed');
     toast(`🎉 ${addressText(h)} signed!`, undo);
+    milestone(state.houses.filter((x) => x.status === 'customer').length);
   } else {
     buzz(15);
     toast(`${addressText(h)}: ${STATUS_LABEL[status]}`, undo);
@@ -494,11 +512,11 @@ function openHouse(id) {
   markerEls.forEach((el) => el.classList.toggle('selected', el.dataset.id === id));
   fillSheet();
   if (!sheet.open) sheet.showModal();
-  sheet.append($('#toast')); // keep toasts (and their Undo) clickable above the open sheet
+  sheet.append($('#toast'), $('#fx'), $('#milestone')); // toasts, confetti and milestones stay visible (and Undo clickable) above the open sheet
 }
 
 sheet.addEventListener('close', () => {
-  document.body.append($('#toast'));
+  document.body.append($('#toast'), $('#fx'), $('#milestone'));
   markerEls.forEach((el) => el.classList.remove('selected'));
   current = null;
 });
@@ -770,8 +788,20 @@ function renderWheel(f, animate) {
   wheelAnim = requestAnimationFrame(step);
 }
 
+function renderDoorStats() {
+  const knocked = state.houses.filter((h) => h.status !== 'none').length;
+  const signed = state.houses.filter((h) => h.status === 'customer').length;
+  const today = visitedToday(state.houses);
+  const rate = knocked ? Math.round((signed / knocked) * 100) : 0;
+  $('#door-stats').innerHTML = `
+    <div><b>${knocked}</b><small>Doors knocked</small></div>
+    <div><b>${knocked ? `${rate}%` : '—'}</b><small>Sign rate</small></div>
+    <div><b>${today.length}</b><small>Today${today.length ? ` · ${today.filter((h) => h.status === 'customer').length} signed` : ''}</small></div>`;
+}
+
 function renderForecast(rebuildCustomers = true, animateWheel = false) {
   const f = forecast(state.houses, state.pricing, state.expenses);
+  renderDoorStats();
   renderWheel(f, animateWheel);
   if (rebuildCustomers) {
     $('#customer-prices').innerHTML = f.customers.length

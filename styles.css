@@ -124,6 +124,11 @@ main { position: relative; flex: 1; min-height: 0; }
 .world.small .marker .num, .world.small .marker .g { display: none; }
 .marker.selected svg { stroke: var(--accent); stroke-width: 3; stroke-dasharray: none; filter: drop-shadow(0 0 4px var(--ice-2)); }
 .marker.pop svg { animation: pop .55s var(--spring); }
+/* No answer, not tried yet today: a soft pulse says "knock again" */
+.marker.retry::after {
+  content: ""; position: absolute; inset: -4px; border-radius: 50%; pointer-events: none;
+  border: 2px solid var(--red); animation: ping 2.4s ease-out infinite;
+}
 
 .home-pin {
   position: absolute; width: 24px; height: 24px; border-radius: 50%;
@@ -337,6 +342,10 @@ textarea { min-height: 80px; resize: vertical; }
 .wheel.neg .wheel-center b { color: var(--red-dark); }
 .wheel-center span { color: var(--muted); font-weight: 700; font-size: .86rem; }
 .wheel-note { margin: 4px 0 0; font-weight: 700; color: var(--muted); font-size: .9rem; }
+.door-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.door-stats div { background: #f1f5fb; border-radius: 12px; padding: 10px 6px; display: grid; gap: 2px; }
+.door-stats b { font-size: 1.35rem; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--night); }
+.door-stats small { color: var(--muted); font-weight: 700; font-size: .74rem; }
 
 .result h2 { margin-bottom: 6px; }
 .big { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 12px; }
@@ -401,6 +410,24 @@ textarea { min-height: 80px; resize: vertical; }
   background: var(--ice); color: var(--night);
 }
 
+.milestone {
+  position: fixed; z-index: 21; left: 50%; top: 38%; pointer-events: none; opacity: 0;
+  transform: translate(-50%, -50%) scale(.6); text-align: center; color: #fff;
+  display: grid; justify-items: center; gap: 2px; padding: 22px 34px; border-radius: 28px;
+  background: radial-gradient(circle at 50% 0%, #22c55e, #14532d 75%);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .85), 0 0 60px rgba(34, 197, 94, .6), 0 20px 50px rgba(3, 8, 25, .5);
+}
+.milestone span { font-size: 2.2rem; line-height: 1; animation: spin 3s linear infinite; }
+.milestone b { font-size: 1.9rem; font-weight: 900; white-space: nowrap; }
+.milestone small { font-weight: 700; opacity: .9; }
+.milestone.show { animation: milestone 2.6s var(--spring) both; }
+@keyframes milestone {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  22%, 82% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -62%) scale(.96); }
+}
+
 /* snowfall sits above backgrounds but below every control and card; bursts float above everything */
 #snow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
 #fx { position: fixed; inset: 0; z-index: 20; pointer-events: none; overflow: hidden; }
@@ -416,6 +443,7 @@ textarea { min-height: 80px; resize: vertical; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .milestone.show { opacity: 1; transform: translate(-50%, -50%); }
 }
 @media (min-width: 720px) {
   .view:not(#view-map) { padding-left: max(12px, calc(50% - 320px)); padding-right: max(12px, calc(50% - 320px)); }

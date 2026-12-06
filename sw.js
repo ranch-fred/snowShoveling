@@ -1,5 +1,5 @@
 // Offline support: always try the network first (so updates show at once), fall back to the cache.
-const CACHE = 'snow-route-v8';
+const CACHE = 'snow-route-v9';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'logic.js', 'seed.js', 'map.png', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
